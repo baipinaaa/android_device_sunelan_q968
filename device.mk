@@ -48,6 +48,9 @@ endif
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.YQ5:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.YQ5 \
     $(LOCAL_PATH)/rootdir/etc/init.recovery.YQ5.rc:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/init.recovery.YQ5.rc \
+    $(LOCAL_PATH)/rootdir/etc/init.recovery.common.rc:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/init.recovery.common.rc \
+    $(LOCAL_PATH)/rootdir/etc/ueventd.YQ5.rc:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/ueventd.YQ5.rc \
+    $(LOCAL_PATH)/rootdir/etc/prop.default:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/prop.default \
     $(LOCAL_PATH)/rootdir/etc/init.insmod.cfg:$(TARGET_COPY_OUT_VENDOR_DLKM)/lib/modules/init.insmod.cfg
 
 PRODUCT_SOONG_NAMESPACES += \

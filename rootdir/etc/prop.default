@@ -1,0 +1,15 @@
+# Minimal default properties for Q968 LineageOS 20 vendor_boot ramdisk.
+# Device/board identity comes from the Android bootloader (androidboot.*);
+# these values keep early first-stage/recovery services consistent with the
+# device tree while avoiding stock 5.4-only properties.
+ro.hardware=YQ5
+ro.board.platform=ums9620
+ro.product.board=YQ5
+ro.boot.dynamic_partitions=true
+ro.virtual_ab.enabled=true
+ro.virtual_ab.compression.enabled=true
+ro.virtual_ab.userspace.snapshots.enabled=true
+ro.virtual_ab.io_uring.enabled=true
+ro.virtual_ab.compression.xor.enabled=true
+ro.sf.lcd_density=160
+sys.usb.controller=musb-hdrc.0.auto

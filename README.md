@@ -2,9 +2,11 @@
 
 LineageOS 20 (Android 13) device tree for the Sunelan Q968, based on the
 Unisoc UMS9620 (`qogirn6pro`) platform and a native Linux 5.15.227 kernel.
-This repository is the device tree only; the kernel lives separately in
-`kernel/sunelan/q968` (declared in `lineage.dependencies`), and stock
-vendor/ODM images are repacked by the helper script below.
+This repository is the device tree only and builds **only `vendor_boot.img`**
+(no full ROM, `boot.img`, `dtbo.img` or recovery image). The kernel lives
+separately in `kernel/sunelan/q968` (declared in `lineage.dependencies`); its
+DTB and modules are consumed by `tools/build_vendor_boot.py`. Stock vendor/ODM
+images are prepared by the helper script below.
 
 ## Hardware summary
 
@@ -38,7 +40,8 @@ vendor/ODM images are repacked by the helper script below.
   overlays, copy rules for ramdisk/fstab/insmod and vendor/ODM prebuilt
   include (`-include vendor/sunelan/q968/q968-vendor.mk`).
 - `rootdir/etc/` — `fstab.YQ5` (AVB flags removed; encryption parameters kept),
-  `init.recovery.YQ5.rc`, `init.insmod.cfg`.
+  `init.recovery.YQ5.rc`, `init.recovery.common.rc`, `ueventd.YQ5.rc`,
+  `prop.default`, `init.insmod.cfg`.
 - `overlay/` — minimal Q968-specific LOS/Settings/SystemUI/LineageSDK/Carrier
   overlays (no TCL KeypadParts/keypad config).
 - `dtb.cfg` / `dtbo.cfg` — mkdtboimg v0 tables (`page_size=2048`), base DTB
@@ -47,13 +50,22 @@ vendor/ODM images are repacked by the helper script below.
   (dry-run by default; `--repack` with `mkfs.erofs` writes
   `vendor/sunelan/q968/prebuilt/{vendor,odm}.img` and metadata).
 - `tools/validate_device_tree.py` — offline static checker (stdlib only).
+- `tools/build_vendor_boot.py` — pure-Python vendor_boot v4 builder: collects
+  the boot module closure from kernel `.ko` files, builds the vendor ramdisk
+  (LZ4 legacy), embeds the Q968 DTB and stock `prebuilt/vendor_boot_vbmeta.bin`,
+  appends the AVB footer and pads to 104,857,600 bytes.
 - `tools/pack_devicetree.py` + `tools/third_party/` — optional DTB/DTBO local
   pack helper around vendored AOSP `mkdtboimg.py` / `mkbootimg.py`.
 - `ksu-compat/` — placeholder checklist for KernelSU/BakaSU userspace ABI
   verification; not built or installed yet.
 - `docs/q968-source-baseline.md` — stock/TWRP hashes and hardware baseline.
 - `.github/workflows/validate.yml` — static validation on push/PR and optional
-  manual DTB bundle packaging (no full ROM build on GitHub-hosted runners).
+  manual DTB bundle packaging.
+- `.github/workflows/build-vendor-boot.yml` — builds and uploads only
+  `vendor_boot.img` (+ info JSON and sha256) on push to `lineage-20` or manual
+  dispatch. It downloads the kernel repo's CI artifact when a
+  `KERNEL_REPO_TOKEN` secret is configured, otherwise builds/caches the kernel
+  outputs from `baipinaaa/android_kernel_sunelan_q968@main`.
 
 ## Requirements
 
@@ -107,34 +119,47 @@ workspace cache dir) performs the same patches then generates
 output exceeds the stock partition sizes (`516657152` / `237281280` bytes)
 and verifies the generated images with the same EROFS reader.
 
-## LineageOS 20 build (Linux environment)
+## Build vendor_boot only
 
-Place the device tree at `device/sunelan/q968`, the kernel repo at
-`kernel/sunelan/q968`, generate the vendor/ODM prebuilt images, then:
+This repository intentionally does **not** run `lunch`/`mka bacon` or build a
+full LineageOS ROM, `boot.img`, `dtbo.img` or recovery image. Build the
+vendor_boot image from an existing kernel output directory:
 
 ```bash
-source build/envsetup.sh
-lunch lineage_q968-userdebug
-m bootimage vendorbootimage dtboimage
-# Full ROM: mka bacon (only after kernel + vendor prebuilt are ready)
+# kernel output must contain out_sprd/ums9620-q968.dtb and .ko modules
+python3 tools/build_vendor_boot.py \
+  --kernel-out /path/to/kernel/out_sprd \
+  --output out/vendor_boot.img \
+  --info-json out/vendor_boot_info.json
+(cd out && sha256sum vendor_boot.img > vendor_boot.img.sha256)
 ```
 
-The first full build is intentionally not run on Windows or on free
-GitHub-hosted runners. The resulting `boot.img` / `vendor_boot.img` /
-`dtbo.img` must be checked against the stock headers/hashes in
-`twrp/stock/SHA256SUMS.txt`, `twrp/logs/S1-1_avb.md` and
+`--kernel-out` may be the kernel `out_sprd` directory or a parent directory
+containing `out_sprd` (for example an unpacked kernel CI artifact). The
+script reads `BoardConfig.mk` for header v4 offsets/cmdline, partition size and
+`BOOT_KERNEL_MODULES`; it resolves module dependencies from each `.ko`'s ELF
+`.modinfo` and includes the resulting closure in the vendor ramdisk, together
+with `rootdir/etc/*` and `prebuilt/vendor_boot_vbmeta.bin`.
+
+On GitHub Actions, `.github/workflows/build-vendor-boot.yml` runs on pushes to
+`lineage-20` (and `workflow_dispatch`) and uploads only
+`q968-vendor_boot-<sha>` (`vendor_boot.img`, `vendor_boot_info.json`,
+`vendor_boot.img.sha256`). If the optional `KERNEL_REPO_TOKEN` secret is set,
+it downloads the latest successful `baipinaaa/android_kernel_sunelan_q968` CI
+artifact (or the `kernel_run_id` input); otherwise it builds the kernel outputs
+once and caches them by kernel revision. The resulting `vendor_boot.img` must
+be checked against `twrp/stock/SHA256SUMS.txt`, `twrp/logs/S1-1_avb.md` and
 `twrp/logs/S1-2_recovery_boot.md` before any flashing.
 
 The validate workflow (`.github/workflows/validate.yml`) runs only static
 checks on hosted Ubuntu. Optionally, a manual `workflow_dispatch` can pass a
-URL to a DTB bundle and cache it to run `tools/pack_devicetree.py`; it never
-builds a ROM and does not need or store a PAT.
+URL to a DTB bundle and cache it to run `tools/pack_devicetree.py`.
 
 ## Known open items
 
-- First Linux LineageOS 20 build and first 5.15 Android boot are still to be
-  validated on real hardware; do not flash without a verified backup and
-  rollback plan.
+- First 5.15 Android boot / full ROM build is still to be validated on real
+  hardware; this repo only builds `vendor_boot.img`. Do not flash without a
+  verified backup and rollback plan.
 - `tools/prepare_prebuilt_vendor.py --repack` has not yet been run here
   (only `--dry-run` was verified against image/extract hashes).
 - UCP1301 speaker PA, camera userspace HAL/firmware (`gc02m1`/`gc05a2`),

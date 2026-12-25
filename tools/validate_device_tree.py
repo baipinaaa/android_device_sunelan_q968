@@ -106,16 +106,20 @@ def check_required_files():
         "lineage.dependencies", "README.md", "docs/q968-source-baseline.md",
         "keylayout/gpio-keys.kl", "rootdir/etc/fstab.YQ5",
         "rootdir/etc/init.insmod.cfg", "rootdir/etc/init.recovery.YQ5.rc",
+        "rootdir/etc/init.recovery.common.rc", "rootdir/etc/ueventd.YQ5.rc",
+        "rootdir/etc/prop.default", "prebuilt/vendor_boot_vbmeta.bin",
         "overlay/frameworks/base/core/res/res/values/config.xml",
         "overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml",
         "overlay/frameworks/base/packages/overlays/NavigationBarModeGesturalOverlay/res/values/dimens.xml",
         "overlay/lineage-sdk/lineage/res/res/values/config.xml",
         "overlay/packages/apps/CarrierConfig/res/xml/vendor.xml",
         "tools/prepare_prebuilt_vendor.py", "tools/pack_devicetree.py",
-        "tools/validate_device_tree.py", "tools/third_party/mkdtboimg.py",
+        "tools/validate_device_tree.py", "tools/build_vendor_boot.py",
+        "tools/third_party/mkdtboimg.py",
         "tools/third_party/mkbootimg.py", "tools/third_party/THIRD_PARTY_NOTICES.md",
         "ksu-compat/README.md", "ksu-compat/q968_ksu_compat.md",
         ".github/workflows/validate.yml",
+        ".github/workflows/build-vendor-boot.yml",
     ]
     for rel in required:
         ok((ROOT / rel).is_file(), f"missing required file: {rel}")
@@ -251,7 +255,8 @@ def check_products(b):
     for tok in ("launch_with_vendor_ramdisk.mk", "PRODUCT_USE_DYNAMIC_PARTITIONS := true",
                 "PRODUCT_SHIPPING_API_LEVEL := 33", "ro.sf.lcd_density=160",
                 "persist.dbg.ims_volte_enable=1", "ro.sys.fw.bg_apps_limit=20",
-                "fstab.YQ5", "init.recovery.YQ5.rc", "init.insmod.cfg",
+                "fstab.YQ5", "init.recovery.YQ5.rc", "init.recovery.common.rc",
+                "ueventd.YQ5.rc", "prop.default", "init.insmod.cfg",
                 "DEVICE_PACKAGE_OVERLAYS", "-include vendor/sunelan/q968/q968-vendor.mk"):
         ok(tok in dev, f"device.mk missing {tok!r}")
     ok("T508N" not in dev and "t508n" not in dev.lower(), "TCL leftovers in device.mk")

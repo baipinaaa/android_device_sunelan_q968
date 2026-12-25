@@ -37,6 +37,7 @@ jobs:
         run: |
           python3 -m py_compile \
             tools/validate_device_tree.py \
+            tools/build_vendor_boot.py \
             tools/pack_devicetree.py \
             tools/prepare_prebuilt_vendor.py \
             tools/third_party/mkdtboimg.py \

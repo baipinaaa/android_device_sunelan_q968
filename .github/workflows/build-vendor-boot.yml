@@ -1,0 +1,158 @@
+name: Build Q968 vendor_boot
+
+# This repository builds ONLY vendor_boot.img. It never builds a full ROM,
+# boot.img, dtbo.img or recovery image.
+on:
+  push:
+    branches: [lineage-20]
+  workflow_dispatch:
+    inputs:
+      kernel_run_id:
+        description: "Optional kernel workflow run id (requires KERNEL_REPO_TOKEN secret); default: latest successful main run"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vendor-boot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vendor_boot:
+    name: Build Q968 vendor_boot.img
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      KERNEL_REPO: baipinaaa/android_kernel_sunelan_q968
+      KERNEL_REF: main
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison flex libssl-dev libelf-dev libncurses-dev \
+            python3 make gcc clang lld llvm device-tree-compiler cpio kmod file zip unzip
+
+      - name: Validate device tree and tools
+        run: |
+          set -euo pipefail
+          python3 -m py_compile \
+            tools/validate_device_tree.py \
+            tools/build_vendor_boot.py \
+            tools/pack_devicetree.py \
+            tools/prepare_prebuilt_vendor.py \
+            tools/third_party/mkdtboimg.py \
+            tools/third_party/mkbootimg.py
+          python3 tools/validate_device_tree.py
+
+      - name: Get kernel revision for cache key
+        run: |
+          set -euo pipefail
+          git ls-remote "https://github.com/${KERNEL_REPO}.git" "refs/heads/${KERNEL_REF}" \
+            | awk '{print $1}' | head -1 > .kernel-sha
+          test -s .kernel-sha
+          echo "kernel revision: $(cat .kernel-sha)"
+
+      - name: Restore cached kernel build outputs
+        id: kernel-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: kernel-out/out_sprd
+          key: q968-kernel-out-v1-${{ hashFiles('.kernel-sha') }}
+
+      - name: Prepare kernel build output
+        env:
+          KERNEL_TOKEN: ${{ secrets.KERNEL_REPO_TOKEN }}
+          INPUT_RUN_ID: ${{ inputs.kernel_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p kernel-out
+          have_dtb() {
+            test -s kernel-out/out_sprd/arch/arm64/boot/dts/sprd/ums9620-q968.dtb \
+              || test -s kernel-out/arch/arm64/boot/dts/sprd/ums9620-q968.dtb
+          }
+
+          # Prefer the existing kernel repo CI artifact when a token secret is
+          # configured (only vendor_boot is built in this repository).
+          if ! have_dtb && [ -n "${KERNEL_TOKEN:-}" ]; then
+            run_id="${INPUT_RUN_ID:-}"
+            if [ -z "$run_id" ]; then
+              run_id=$(curl -fsSL -H "Authorization: Bearer ${KERNEL_TOKEN}" \
+                "https://api.github.com/repos/${KERNEL_REPO}/actions/workflows/build-kernel.yml/runs?branch=${KERNEL_REF}&status=success&per_page=1" \
+                | python3 -c "import json,sys; r=json.load(sys.stdin).get('workflow_runs',[]); print(r[0]['id'] if r else '')")
+            fi
+            if [ -n "$run_id" ]; then
+              url=$(curl -fsSL -H "Authorization: Bearer ${KERNEL_TOKEN}" \
+                "https://api.github.com/repos/${KERNEL_REPO}/actions/runs/${run_id}/artifacts" \
+                | python3 -c "import json,sys; a=json.load(sys.stdin).get('artifacts',[]); a=[x for x in a if x.get('name','').startswith('q968-5.15-kernel-') and not x.get('expired')]; print(a[0]['archive_download_url'] if a else '')")
+              if [ -n "$url" ]; then
+                echo "Downloading kernel artifact from ${KERNEL_REPO} run ${run_id}"
+                curl -fsSL -H "Authorization: Bearer ${KERNEL_TOKEN}" "$url" -o kernel.zip
+                unzip -q kernel.zip -d kernel-out
+              fi
+            fi
+          fi
+
+          # Fallback: build the kernel outputs once and cache them. The device
+          # repo itself still emits only vendor_boot.img.
+          if ! have_dtb; then
+            echo "Kernel artifact unavailable; building kernel output from ${KERNEL_REPO}@${KERNEL_REF}"
+            rm -rf kernel-src
+            git clone --depth 1 --branch "${KERNEL_REF}" "https://github.com/${KERNEL_REPO}.git" kernel-src
+            (cd kernel-src && bash tools/build_q968.sh --defconfig)
+            rm -rf kernel-out/out_sprd
+            mkdir -p kernel-out
+            cp -a kernel-src/out_sprd kernel-out/out_sprd
+          fi
+          have_dtb
+
+      - name: Save kernel build cache
+        if: ${{ steps.kernel-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: kernel-out/out_sprd
+          key: q968-kernel-out-v1-${{ hashFiles('.kernel-sha') }}
+
+      - name: Build vendor_boot.img (only image produced by this repo)
+        run: |
+          set -euo pipefail
+          python3 tools/build_vendor_boot.py \
+            --kernel-out kernel-out \
+            --output out/vendor_boot.img \
+            --info-json out/vendor_boot_info.json
+          (cd out && sha256sum vendor_boot.img > vendor_boot.img.sha256)
+          cat out/vendor_boot.img.sha256
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          img = Path('out/vendor_boot.img').read_bytes()
+          info = json.loads(Path('out/vendor_boot_info.json').read_text())
+          assert img[:8] == b'VNDRBOOT'
+          ver, page, kaddr, raddr, vrsize = struct.unpack_from('<IIIII', img, 8)
+          assert ver == 4 and page == 4096
+          assert vrsize == info['vendor_ramdisk_size']
+          assert len(img) == 104857600
+          assert img[-64:-60] == b'AVBf'
+          print(f"verified vendor_boot.img: v{ver} page={page} vrsize={vrsize} sha256={info['sha256']}")
+          PY
+
+      - name: Upload vendor_boot artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: q968-vendor_boot-${{ github.sha }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            out/vendor_boot.img
+            out/vendor_boot_info.json
+            out/vendor_boot.img.sha256
