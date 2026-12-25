@@ -1,0 +1,2 @@
+# Q968/LOS property not present in stock plat_property_contexts
+persist.dbg.ims_volte_enable               u:object_r:telephony_config_prop:s0 exact int

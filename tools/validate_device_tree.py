@@ -487,6 +487,9 @@ def check_sepolicy(b):
     sc = priv / "service_contexts"
     ok(sc.is_file() and "ims_ex" in sc.read_text(encoding="utf-8"),
        "missing IMS binder service contexts")
+    pc = priv / "property_contexts"
+    ok(pc.is_file() and "persist.dbg.ims_volte_enable" in pc.read_text(encoding="utf-8"),
+       "missing persist.dbg.ims_volte_enable property context")
 
 
 def main() -> int:
