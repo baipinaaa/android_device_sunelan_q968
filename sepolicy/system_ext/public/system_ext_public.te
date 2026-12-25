@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: 2026 Sunelan Q968 LineageOS Contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Public system_ext types referenced by the stock Unisoc vendor/odm
+# SELinux policy through the Android 13 (33.0) versioned attributes.
+# The build generates system_ext/etc/selinux/mapping/33.0.cil from these
+# declarations; without them the fallback CIL compiler cannot resolve
+# the *_33_0 type names used by the prebuilt vendor_sepolicy.cil.
+
+type uni_wifi_service, service_manager_type, system_server_service;
+type ifaa, coredomain, domain;
+type smartlink_service, service_manager_type;
+type minidumpd_exec, exec_type, file_type, system_file_type;
+type vendor_overlay_rro_file, file_type, vendor_file_type;
+type sfpd, coredomain, domain;
+type sprd_networkcontrol, coredomain, domain;
+type security_service, service_manager_type, app_api_service, system_server_service;
+type sysfs_audio3, fs_type, sysfs_type;
+type remotedisplay, coredomain, domain, hal_allocator_client, hal_codec2_client, hal_graphics_allocator_client, hal_omx_client, halclientdomain;
+type media_prop, property_type, system_property_type, system_public_property_type;
+type slogmodem, coredomain, domain, mlstrustedsubject;
+type linkturbonative_service, service_manager_type;
+type radio_dataonly_prop, property_type, system_property_type, system_public_property_type;
+type unisoc_event_service, service_manager_type, app_api_service, system_server_service;
+type cplogserver, coredomain, domain, mlstrustedsubject;
+type netbox, coredomain, domain;
+type qemu_prop, property_type, system_property_type, system_public_property_type;
+type ylog_prop, property_type, system_property_type, system_public_property_type;
+type net_eth0_prop, property_type, system_property_type, system_public_property_type;
+type led_service, service_manager_type, system_server_service;
+type log_service, coredomain, domain, mlstrustedsubject;
+type ssense_service, service_manager_type, system_server_service;
+type netbox_exec, exec_type, file_type, system_file_type;
+type ext_data, coredomain, domain, mlstrustedsubject;
+type unisoc_ai_service, service_manager_type;
+type audio_ex_service, service_manager_type, system_server_service;
+type power_ex_service, service_manager_type, system_server_service;
+type system_se_prop, property_type, system_property_type, system_public_property_type;
+type uniview_exec, exec_type, file_type, system_file_type;
+type unipnp_prop, property_type, system_property_type, system_public_property_type;
+type remotedisplay_exec, exec_type, file_type, system_file_type;
+type aprd, coredomain, domain, mlstrustedsubject;
+type uniview_file, file_type, core_data_file_type, data_file_type, mlstrustedobject;
+type modemlog_connmgr_service_exec, exec_type, file_type, system_file_type;
+type fsmgr_exec, exec_type, file_type, system_file_type;
+type apr_data_file, file_type, core_data_file_type, data_file_type;
+type proc_minidump_gesture, fs_type, proc_type;
+type cta_permission_service, service_manager_type, app_api_service, system_server_service;
+type hprof_file, file_type, core_data_file_type, data_file_type;
+type srmi_proxyd_exec, exec_type, file_type, system_file_type;
+type unipnp_service, service_manager_type, app_api_service, ephemeral_app_api_service, system_server_service;
+type dataLogDaemon, coredomain, domain;
+type linkturbonative_exec, exec_type, file_type, system_file_type;
+type minidumpd, coredomain, domain;
+type embmsd, coredomain, domain, mlstrustedsubject;
+type dataLogDaemon_exec, exec_type, file_type, system_file_type;
+type fwklog, coredomain, domain, mlstrustedsubject;
+type ylog, coredomain, domain, mlstrustedsubject;
+type poweronlog_exec, exec_type, file_type, system_file_type;
+type ims_bridged_exec, exec_type, file_type, system_file_type;
+type fsmgr, coredomain, domain;
+type cplogserver_exec, exec_type, file_type, system_file_type;
+type cmd_services_exec, exec_type, file_type, system_file_type;
+type srmi_proxyd, coredomain, domain;
+type srmi_service, service_manager_type;
+type qemu_cmdline, property_type, system_property_type, system_public_property_type;
+type log_service_exec, exec_type, file_type, system_file_type;
+type net_share_prop, property_type, system_property_type, system_public_property_type;
+type connectionEx_service, service_manager_type, system_server_service;
+type networkadapter_service, service_manager_type, app_api_service, system_server_service;
+type radio_noril_prop, property_type, system_property_type, system_public_property_type;
+type linkturbonative, coredomain, domain, netdomain;
+type powerguru_service, service_manager_type, system_server_service;
+type embmsd_exec, exec_type, file_type, system_file_type;
+type addon_service, service_manager_type, system_server_service;
+type poweronlog, coredomain, domain, mlstrustedsubject;
+type cmd_services, coredomain, domain, mlstrustedsubject;
+type sfpd_exec, exec_type, file_type, system_file_type;
+type ylog_exec, exec_type, file_type, system_file_type;
+type aprd_exec, exec_type, file_type, system_file_type;
+type ifaa_exec, exec_type, file_type;
+type ims_bridged, coredomain, domain;
+type remotedisplay_service, service_manager_type;
+type modemlog_connmgr_service, coredomain, domain, mlstrustedsubject;
+type ifaa_service, service_manager_type;
+type uniview, coredomain, domain, mlstrustedsubject;
+type fwklog_exec, exec_type, file_type, system_file_type;
+type unisoc_proxy_service, service_manager_type, system_server_service;
+type sprd_networkcontrol_exec, exec_type, file_type, system_file_type;
+type slogmodem_exec, exec_type, file_type, system_file_type;
+type ext_data_exec, exec_type, file_type, system_file_type;
+type ylog_file, file_type, core_data_file_type, data_file_type, mlstrustedobject;

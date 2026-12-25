@@ -44,6 +44,14 @@ images are prepared by the helper script below.
   `prop.default`, `init.insmod.cfg`.
 - `overlay/` — minimal Q968-specific LOS/Settings/SystemUI/LineageSDK/Carrier
   overlays (no TCL KeypadParts/keypad config).
+- `sepolicy/` — system_ext SELinux policy for the prebuilt stock Unisoc
+  vendor/ODM images: `system_ext/public/system_ext_public.te` declares the 83
+  Unisoc system_ext public types referenced by the stock vendor policy (so
+  the build regenerates `system_ext/etc/selinux/mapping/33.0.cil`), and
+  `system_ext/private/` adds the `ims_bridged` init domain transition, its
+  `/system_ext/bin/ims_bridged` file context and the IMS/telephony binder
+  service contexts. Hooked up through `SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS` /
+  `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS` in `BoardConfig.mk`.
 - `dtb.cfg` / `dtbo.cfg` — mkdtboimg v0 tables (`page_size=2048`), base DTB
   id `0x0`, Q968 overlay id `0x2700`.
 - `tools/prepare_prebuilt_vendor.py` — stock vendor/ODM EROFS preparation
@@ -195,6 +203,12 @@ URL to a DTB bundle and cache it to run `tools/pack_devicetree.py`.
 - UCP1301 speaker PA, camera userspace HAL/firmware (`gc02m1`/`gc05a2`),
   GSP/GPU and TEE VINTF/SELinux compatibility with the 5.15 vendor ABI need
   runtime verification; see `ksu-compat/q968_ksu_compat.md` (placeholder).
+- `sepolicy/system_ext/` covers the stock vendor policy's system_ext type
+  references and the IMS bridge transition; the other Unisoc system_ext
+  services referenced by the stock policy (fsmgr, remotedisplay, minidumpd,
+  ylog, aprd, etc.) are not shipped in `vendor/sunelan/q968` yet and have no
+  device rules. Full-ROM boot/`dmesg`/`avc: denied` verification is still
+  required on hardware.
 - USB UDC controller name (`musb-hdrc.0.auto`) and slab/PHY MUSB behavior
   must be confirmed after 5.15 boots; see `docs/q968-source-baseline.md` and
   the kernel doc `Documentation/q968/5.15-port.md`.

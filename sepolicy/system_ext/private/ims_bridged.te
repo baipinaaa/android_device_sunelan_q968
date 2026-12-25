@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2026 Sunelan Q968 LineageOS Contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Unisoc IMS bridge daemon (stock /system_ext/bin/ims_bridged).
+# The prebuilt stock vendor policy contains the daemon's own allow rules and
+# the radio/system_app -> ims_bridged socket rules; system_ext policy only
+# needs the init domain transition (matching stock system_ext_sepolicy.cil).
+
+init_daemon_domain(ims_bridged)

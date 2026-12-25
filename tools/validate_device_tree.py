@@ -456,6 +456,39 @@ def check_optional_local(b):
            "prebuilt dry-run image/extract crosscheck failed")
 
 
+def check_sepolicy(b):
+    pub_te = ROOT / "sepolicy/system_ext/public/system_ext_public.te"
+    ok(pub_te.is_file(), "missing sepolicy/system_ext/public/system_ext_public.te")
+    ok(b.get("SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS", "").endswith("$(DEVICE_PATH)/sepolicy/system_ext/public"),
+       "SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS not set to $(DEVICE_PATH)/sepolicy/system_ext/public")
+    ok(b.get("SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS", "").endswith("$(DEVICE_PATH)/sepolicy/system_ext/private"),
+       "SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS not set to $(DEVICE_PATH)/sepolicy/system_ext/private")
+    if pub_te.is_file():
+        text = pub_te.read_text(encoding="utf-8")
+        declared = set(re.findall(r"^type\s+(\w+)\s*,", text, re.M))
+        ok("ims_bridged" in declared and "ims_bridged_exec" in declared,
+           "system_ext_public.te missing ims_bridged/ims_bridged_exec")
+        ok(len(declared) == 83, f"system_ext_public.te declares {len(declared)} types, expected 83")
+        # Cross-check against the stock mapping when a stock dump is present.
+        stock_map = PROJECT_ROOT / "twrp/extract/system_ext/etc/selinux/mapping/33.0.cil"
+        if stock_map.is_file():
+            m = re.findall(r"\(typeattributeset\s+(\w+)_33_0\s+\(\w+\)\)",
+                           stock_map.read_text(encoding="utf-8"))
+            missing = sorted(set(m) - declared)
+            ok(not missing, f"system_ext_public.te missing stock public types: {missing}")
+    priv = ROOT / "sepolicy/system_ext/private"
+    te = priv / "ims_bridged.te"
+    ok(te.is_file() and "init_daemon_domain(ims_bridged)" in te.read_text(encoding="utf-8"),
+       "missing ims_bridged init_daemon_domain")
+    fc = priv / "file_contexts"
+    ok(fc.is_file() and re.search(r"^/system_ext/bin/ims_bridged\s+u:object_r:ims_bridged_exec:s0$",
+                                  fc.read_text(encoding="utf-8"), re.M) is not None,
+       "missing /system_ext/bin/ims_bridged file_context")
+    sc = priv / "service_contexts"
+    ok(sc.is_file() and "ims_ex" in sc.read_text(encoding="utf-8"),
+       "missing IMS binder service contexts")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--verbose", action="store_true")
@@ -466,6 +499,7 @@ def main() -> int:
     check_products(b)
     check_cfgs()
     check_rootdir()
+    check_sepolicy(b)
     check_overlays()
     check_optional_local(b)
     print(f"PASS={PASSES} FAILS={len(FAILS)} WARNS={len(WARNS)}")

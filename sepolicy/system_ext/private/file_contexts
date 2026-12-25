@@ -1,0 +1,2 @@
+# Unisoc IMS bridge daemon installed by vendor/sunelan/q968
+/system_ext/bin/ims_bridged                 u:object_r:ims_bridged_exec:s0
