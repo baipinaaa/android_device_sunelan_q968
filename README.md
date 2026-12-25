@@ -126,9 +126,11 @@ full LineageOS ROM, `boot.img`, `dtbo.img` or recovery image. Build the
 vendor_boot image from an existing kernel output directory:
 
 ```bash
-# kernel output must contain out_sprd/ums9620-q968.dtb and .ko modules
+# Use the committed DTB + 82 boot modules bundle, or point to a kernel out_sprd
+mkdir -p kernel-out
+tar -xJf prebuilt/kernel/q968-boot-kernel-bundle.tar.xz -C kernel-out
 python3 tools/build_vendor_boot.py \
-  --kernel-out /path/to/kernel/out_sprd \
+  --kernel-out kernel-out \
   --output out/vendor_boot.img \
   --info-json out/vendor_boot_info.json
 (cd out && sha256sum vendor_boot.img > vendor_boot.img.sha256)
@@ -144,11 +146,13 @@ with `rootdir/etc/*` and `prebuilt/vendor_boot_vbmeta.bin`.
 On GitHub Actions, `.github/workflows/build-vendor-boot.yml` runs on pushes to
 `lineage-20` (and `workflow_dispatch`) and uploads only
 `q968-vendor_boot-<sha>` (`vendor_boot.img`, `vendor_boot_info.json`,
-`vendor_boot.img.sha256`). If the optional `KERNEL_REPO_TOKEN` secret is set,
-it downloads the latest successful `baipinaaa/android_kernel_sunelan_q968` CI
-artifact (or the `kernel_run_id` input); otherwise it builds the kernel outputs
-once and caches them by kernel revision. The resulting `vendor_boot.img` must
-be checked against `twrp/stock/SHA256SUMS.txt`, `twrp/logs/S1-1_avb.md` and
+`vendor_boot.img.sha256`). The device repository never compiles a kernel: it
+uses the committed `prebuilt/kernel/q968-boot-kernel-bundle.tar.xz` (DTB + 82
+boot modules) by default. If the optional `KERNEL_REPO_TOKEN` secret is set,
+it instead downloads the latest successful `baipinaaa/android_kernel_sunelan_q968`
+CI artifact (or the `kernel_run_id` input) and falls back to the bundle on
+failure. The resulting `vendor_boot.img` must be checked against
+`twrp/stock/SHA256SUMS.txt`, `twrp/logs/S1-1_avb.md` and
 `twrp/logs/S1-2_recovery_boot.md` before any flashing.
 
 The validate workflow (`.github/workflows/validate.yml`) runs only static

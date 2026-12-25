@@ -108,6 +108,8 @@ def check_required_files():
         "rootdir/etc/init.insmod.cfg", "rootdir/etc/init.recovery.YQ5.rc",
         "rootdir/etc/init.recovery.common.rc", "rootdir/etc/ueventd.YQ5.rc",
         "rootdir/etc/prop.default", "prebuilt/vendor_boot_vbmeta.bin",
+        "prebuilt/kernel/q968-boot-kernel-bundle.tar.xz",
+        "prebuilt/kernel/README.md",
         "overlay/frameworks/base/core/res/res/values/config.xml",
         "overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml",
         "overlay/frameworks/base/packages/overlays/NavigationBarModeGesturalOverlay/res/values/dimens.xml",
