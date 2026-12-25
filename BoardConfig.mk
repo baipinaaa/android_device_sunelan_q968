@@ -84,6 +84,7 @@ BOOT_KERNEL_MODULES := \
     gpio-sprd.ko \
     gpio-pmic-eic-sprd.ko \
     sdhci-sprd.ko \
+    ufs_sprd.ko \
     mmc_hsq.ko \
     mmc_swcq.ko \
     unisoc-mailbox.ko \
@@ -208,7 +209,77 @@ BOARD_VENDOR_KERNEL_MODULES_LOAD := \
     sprd_cpp.ko \
     sprd-cpufreq-v2.ko \
     sprd_ddr_dvfs.ko \
-    microarray_fp.ko
+    microarray_fp.ko \
+    bq2560x-pe-charger.ko \
+    bq2560x-qc-charger.ko \
+    bq2597x-charger.ko \
+    cfg80211.ko \
+    cma_heap.ko \
+    core.ko \
+    dmc_drv.ko \
+    gnss_common_ctl_all.ko \
+    gnss_dbg.ko \
+    gnss_pmnotify_ctl.ko \
+    gpio.ko \
+    ims_bridge_t.ko \
+    iolimit.ko \
+    kts_sync.ko \
+    ledtrig-pattern.ko \
+    matrix-keymap.ko \
+    mipiserdes_base.ko \
+    native_hang_monitor.ko \
+    ocp2131.ko \
+    pcie-sprd-misc.ko \
+    pcie-sprd.ko \
+    phy-sprd-qogirn6pro.ko \
+    phy-sprd-sharkl6pro.ko \
+    pinctrl.ko \
+    printk_cpuid.ko \
+    ptn38003a-i2c.ko \
+    pwm_bl.ko \
+    sc8541-charger.ko \
+    sensorhub.ko \
+    shutdown_detect.ko \
+    sla_core.ko \
+    snd-soc-sprd-platform.ko \
+    spi-sprd.ko \
+    sprd-mailbox.ko \
+    sprd-mcdt.ko \
+    unisoc_last_kmsg.ko \
+    sprd_aphang.ko \
+    sprd_cache_print.ko \
+    sprd_coresight.ko \
+    sprd_coresight-etm4x.ko \
+    sprd_coresight-tmc.ko \
+    sprd_coresight-apetb-ctrl.ko \
+    sprd_coresight-apetb-main.ko \
+    sprd_coresight-funnel.ko \
+    sprd_coresight-replicator.ko \
+    sprd_coresight-tmc_group.ko \
+    sprd_cp_dump.ko \
+    sprd_cp_dvfs.ko \
+    unisoc-sched.ko \
+    sprd_cpu_cooling.ko \
+    sprd_disp_pm_domain_sharkl3.ko \
+    sprd_fm.ko \
+    sprd_iq.ko \
+    sprd_map.ko \
+    sprd_pmic_refout.ko \
+    sprd_shell_thm.ko \
+    sprd_skin_thm.ko \
+    sprd_suspend_helper.ko \
+    sprd_thermal.ko \
+    sprd_time_sync_ch.ko \
+    sprd_trng.ko \
+    sprd_typec_displayport.ko \
+    sprd_uid.ko \
+    trusty-tui.ko \
+    ums9620_serdes.ko \
+    unisoc_binder.ko \
+    unisoc_mm_reclaim.ko \
+    unisoc_multi_control.ko \
+    unisoc_ursp.ko \
+    unisoc_userlog.ko
 
 # Partitions (verified against stock Q968 LP metadata / TWRP BoardConfig)
 BOARD_FLASH_BLOCK_SIZE := 262144

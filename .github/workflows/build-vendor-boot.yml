@@ -86,7 +86,7 @@ jobs:
           fi
 
           if ! have_dtb; then
-            echo "Using committed prebuilt kernel bundle (DTB + boot modules)"
+            echo "Using committed prebuilt kernel bundle (DTB + 213 modules)"
             rm -rf kernel-out
             mkdir -p kernel-out
             tar -xJf prebuilt/kernel/q968-boot-kernel-bundle.tar.xz -C kernel-out

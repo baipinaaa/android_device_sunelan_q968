@@ -14,6 +14,7 @@ import json
 import re
 import struct
 import sys
+import tarfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -110,6 +111,8 @@ def check_required_files():
         "rootdir/etc/prop.default", "prebuilt/vendor_boot_vbmeta.bin",
         "prebuilt/kernel/q968-boot-kernel-bundle.tar.xz",
         "prebuilt/kernel/README.md",
+        "prebuilt/recovery/q968-recovery-root.tar.xz",
+        "prebuilt/recovery/README.md",
         "overlay/frameworks/base/core/res/res/values/config.xml",
         "overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml",
         "overlay/frameworks/base/packages/overlays/NavigationBarModeGesturalOverlay/res/values/dimens.xml",
@@ -212,12 +215,50 @@ def check_boardconfig():
 def check_modules(b):
     boot = [x for x in b.get("BOOT_KERNEL_MODULES", "").split() if x.endswith(".ko")]
     vendor = [x for x in b.get("BOARD_VENDOR_KERNEL_MODULES_LOAD", "").split() if x.endswith(".ko")]
-    expected_boot = 76
-    expected_vendor = 66
+    expected_boot = 77
+    expected_vendor = 136
     ok(len(boot) == expected_boot, f"BOOT_KERNEL_MODULES count {len(boot)} != {expected_boot}")
     ok(len(vendor) == expected_vendor, f"BOARD_VENDOR_KERNEL_MODULES_LOAD count {len(vendor)} != {expected_vendor}")
     ok(len(set(boot)) == len(boot), "duplicate entries in BOOT_KERNEL_MODULES")
     ok(len(set(vendor)) == len(vendor), "duplicate entries in BOARD_VENDOR_KERNEL_MODULES_LOAD")
+    ok(len(set(boot) & set(vendor)) == 0, "overlap between boot and vendor kernel module lists")
+    artifact_modules = sorted(set(boot) | set(vendor))
+    ok(len(artifact_modules) == 213, f"Q968 module set {len(artifact_modules)} != 213")
+    # Kernel bundle must contain the DTB and the complete 213-module set.
+    bundle = ROOT / "prebuilt/kernel/q968-boot-kernel-bundle.tar.xz"
+    if bundle.is_file():
+        try:
+            with tarfile.open(bundle, "r:xz") as tf:
+                names = tf.getnames()
+            bundle_mods = sorted(Path(n).name for n in names if n.endswith(".ko"))
+            ok(bundle_mods == artifact_modules,
+               f"kernel bundle modules differ from BoardConfig (bundle={len(bundle_mods)}, expected={len(artifact_modules)})")
+            ok("out_sprd/arch/arm64/boot/dts/sprd/ums9620-q968.dtb" in names,
+               "kernel bundle missing ums9620-q968.dtb")
+        except (tarfile.TarError, OSError, EOFError) as e:
+            ok(False, f"cannot read kernel bundle {bundle}: {e}")
+    # Recovery root archive must contain TWRP recovery binaries, theme and
+    # first-stage files while leaving kernel modules to build_vendor_boot.py.
+    rec = ROOT / "prebuilt/recovery/q968-recovery-root.tar.xz"
+    if rec.is_file():
+        try:
+            with tarfile.open(rec, "r:xz") as tf:
+                ms = tf.getmembers()
+            by_name = {m.name.lstrip("./"): m for m in ms}
+            for need in ("system/bin/recovery", "system/bin/init", "twres",
+                         "init.recovery.usb.rc", "system/etc/recovery.fstab",
+                         "sepolicy", "first_stage_ramdisk/fstab.YQ5"):
+                ok(need in by_name, f"recovery archive missing {need}")
+            ok(not any(n == "lib/modules" or n.startswith("lib/modules/")
+                       for n in by_name), "recovery archive must not contain lib/modules")
+            initm = by_name.get("system/bin/init")
+            recm = by_name.get("system/bin/recovery")
+            ok(initm is not None and initm.isfile() and bool(initm.mode & 0o111),
+               "recovery archive system/bin/init missing exec mode")
+            ok(recm is not None and recm.isfile() and bool(recm.mode & 0o111),
+               "recovery archive system/bin/recovery missing exec mode")
+        except (tarfile.TarError, OSError, EOFError) as e:
+            ok(False, f"cannot read recovery archive {rec}: {e}")
     for name, lst, rel in (
         ("boot", boot, "tools/modules/q968-boot.modules"),
         ("vendor", vendor, "tools/modules/q968-vendor.modules"),

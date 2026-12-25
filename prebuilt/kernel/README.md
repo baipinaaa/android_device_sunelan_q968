@@ -1,16 +1,17 @@
 # Q968 prebuilt kernel bundle for vendor_boot
 
-`q968-boot-kernel-bundle.tar.xz` contains only the kernel outputs needed by
+`q968-boot-kernel-bundle.tar.xz` contains the kernel outputs needed by
 `tools/build_vendor_boot.py`:
 
 - `out_sprd/arch/arm64/boot/dts/sprd/ums9620-q968.dtb`
-- `out_sprd/modules/*.ko` — the 82-module closure of `BOOT_KERNEL_MODULES`
-  (76 listed modules + 6 transitive dependencies)
+- `out_sprd/modules/*.ko` — all 213 modules from the 5.15 kernel artifact
+  (the union of `BOOT_KERNEL_MODULES` 77 entries and
+  `BOARD_VENDOR_KERNEL_MODULES_LOAD` 136 entries, 213 total)
 
 Source: `baipinaaa/android_kernel_sunelan_q968` main at commit
-`e4f3dd94b` (CI artifact from kernel workflow run 51599905045, artifact id
-17774278622). Bundle sha256:
-`bf870414e4475ad9eb3e551f957f919b2766f542595d670d5d0cc5ef4219cc79`.
+`e4f3dd94b` / `fa9bcf2d3` (CI artifact from kernel workflow run 51599905045,
+artifact id 17774278622). Bundle sha256:
+`789eddfb28f358708a9063c7638230c8b9785f2daa5017b6038fcf8dc9bf7010`.
 
 Extract locally:
 

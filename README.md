@@ -50,10 +50,20 @@ images are prepared by the helper script below.
   (dry-run by default; `--repack` with `mkfs.erofs` writes
   `vendor/sunelan/q968/prebuilt/{vendor,odm}.img` and metadata).
 - `tools/validate_device_tree.py` — offline static checker (stdlib only).
-- `tools/build_vendor_boot.py` — pure-Python vendor_boot v4 builder: collects
-  the boot module closure from kernel `.ko` files, builds the vendor ramdisk
-  (LZ4 legacy), embeds the Q968 DTB and stock `prebuilt/vendor_boot_vbmeta.bin`,
-  appends the AVB footer and pads to 104,857,600 bytes.
+- `tools/build_vendor_boot.py` — pure-Python vendor_boot v4 builder: merges
+  the verified TWRP recovery root (`prebuilt/recovery/q968-recovery-root.tar.xz`),
+  overlays the device-tree `rootdir/etc/*` files, packages the complete Q968
+  5.15 kernel module set (213 modules) with dependency-ordered
+  `modules.load`/`modules.load.recovery`, builds the vendor ramdisk
+  (LZ4 legacy), embeds the Q968 DTB and stock
+  `prebuilt/vendor_boot_vbmeta.bin`, appends the AVB footer and pads to
+  104,857,600 bytes.
+- `prebuilt/recovery/q968-recovery-root.tar.xz` — verified TWRP recovery root
+  (3647 archive entries, modes/symlinks preserved, no kernel modules).
+  `prebuilt/kernel/q968-boot-kernel-bundle.tar.xz` — DTB + all 213 kernel
+  modules from the 5.15 kernel CI artifact.
+- `prebuilt/kernel/README.md`, `prebuilt/recovery/README.md` — provenance,
+  hashes and extraction notes for the two prebuilt inputs.
 - `tools/pack_devicetree.py` + `tools/third_party/` — optional DTB/DTBO local
   pack helper around vendored AOSP `mkdtboimg.py` / `mkbootimg.py`.
 - `ksu-compat/` — placeholder checklist for KernelSU/BakaSU userspace ABI
@@ -126,7 +136,7 @@ full LineageOS ROM, `boot.img`, `dtbo.img` or recovery image. Build the
 vendor_boot image from an existing kernel output directory:
 
 ```bash
-# Use the committed DTB + 82 boot modules bundle, or point to a kernel out_sprd
+# Use the committed DTB + all 213 kernel modules bundle, or point to a kernel out_sprd
 mkdir -p kernel-out
 tar -xJf prebuilt/kernel/q968-boot-kernel-bundle.tar.xz -C kernel-out
 python3 tools/build_vendor_boot.py \
@@ -139,16 +149,18 @@ python3 tools/build_vendor_boot.py \
 `--kernel-out` may be the kernel `out_sprd` directory or a parent directory
 containing `out_sprd` (for example an unpacked kernel CI artifact). The
 script reads `BoardConfig.mk` for header v4 offsets/cmdline, partition size and
-`BOOT_KERNEL_MODULES`; it resolves module dependencies from each `.ko`'s ELF
-`.modinfo` and includes the resulting closure in the vendor ramdisk, together
-with `rootdir/etc/*` and `prebuilt/vendor_boot_vbmeta.bin`.
+module lists; it merges the verified recovery root archive, overlays the
+device-tree `rootdir/etc/*` files, packages all 213 modules from the kernel
+output, resolves `.modinfo` dependencies, writes the boot closure to
+`modules.load` and the full dependency-ordered set to
+`modules.load.recovery`, and embeds `prebuilt/vendor_boot_vbmeta.bin`.
 
 On GitHub Actions, `.github/workflows/build-vendor-boot.yml` runs on pushes to
 `lineage-20` (and `workflow_dispatch`) and uploads only
 `q968-vendor_boot-<sha>` (`vendor_boot.img`, `vendor_boot_info.json`,
 `vendor_boot.img.sha256`). The device repository never compiles a kernel: it
-uses the committed `prebuilt/kernel/q968-boot-kernel-bundle.tar.xz` (DTB + 82
-boot modules) by default. If the optional `KERNEL_REPO_TOKEN` secret is set,
+uses the committed `prebuilt/kernel/q968-boot-kernel-bundle.tar.xz` (DTB + 213
+modules) by default. If the optional `KERNEL_REPO_TOKEN` secret is set,
 it instead downloads the latest successful `baipinaaa/android_kernel_sunelan_q968`
 CI artifact (or the `kernel_run_id` input) and falls back to the bundle on
 failure. The resulting `vendor_boot.img` must be checked against

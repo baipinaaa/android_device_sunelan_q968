@@ -41,8 +41,9 @@ device tree is only a directory / LOS product-configuration template.
   `BOARD_SUPER_PARTITION_SIZE := 5872025600`,
   group `group_unisoc` size `5867831296`, logical partitions
   `system system_ext vendor odm product vendor_dlkm` (all EROFS).
-- `BOOT_KERNEL_MODULES` = 76 modules and `BOARD_VENDOR_KERNEL_MODULES_LOAD`
-  = 66 modules, taken from the 5.15 kernel tree module lists below; the exact
+- `BOOT_KERNEL_MODULES` = 77 modules and `BOARD_VENDOR_KERNEL_MODULES_LOAD`
+  = 136 modules (disjoint union = all 213 modules from the 5.15 kernel
+  artifact), taken from the 5.15 kernel tree module lists below; the exact
   lists are embedded in `BoardConfig.mk` and compared by
   `tools/validate_device_tree.py`.
 
@@ -91,10 +92,10 @@ Additional verified material:
 
 - Repository: `Lineageos_work/android_kernel_sunelan_q968` (branch `main`,
   Linux 5.15.227 LTS, `q968_defconfig`, Q968 native DTS/DTBO, 213 modules).
-- `tools/modules/q968-boot.modules` (76 lines, 76 modules) SHA-256
-  `7fdecb00b4440e1a85afa1f3ccbc095cdaa22bcded54892407db3a2abce13f7e`.
-- `tools/modules/q968-vendor.modules` (66 lines, 66 modules) SHA-256
-  `df40da46e0ccd9be4f4b0afbc25cca6c3813de18ad6b35286029376c282487f0`.
+- `tools/modules/q968-boot.modules` (77 lines, 77 modules) SHA-256
+  `4711fac647b75ce3f4dad36a720cadbcb2d43c7787787e40e496c269732fd6de`.
+- `tools/modules/q968-vendor.modules` (136 lines, 136 modules) SHA-256
+  `2af77311c1a8bbdc0537a1ad17fa7a6413374b46c07819e3404a33424de56c73`.
 - `tools/build_q968.sh` defines the kernel make flags mirrored in
   `TARGET_KERNEL_ADDITIONAL_FLAGS` (`BSP_BUILD_*`, `CONFIG_DTB_ORIGINAL=y`,
   `DTC_FLAGS_*=-@`, `KCFLAGS`).

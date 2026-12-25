@@ -20,6 +20,7 @@ import json
 import re
 import struct
 import sys
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -105,55 +106,60 @@ def parse_modinfo(ko: Path) -> dict[str, str]:
 
 
 def lz4_compress_block(src: bytes) -> bytes:
-    """Simple greedy LZ4 block compressor (standard LZ4 block format)."""
+    """Greedy LZ4 block compressor (standard LZ4 block format)."""
     n = len(src)
     out = bytearray()
     if n == 0:
         return bytes(out)
-    table: dict[bytes, int] = {}
+    # Fixed 64K-entry hash table avoids the huge dict/CPU cost on the
+    # ~90 MiB recovery ramdisk while producing standard LZ4 blocks.
+    table = [-1] * 65536
     anchor = 0
     i = 0
     limit = n - 12
-    max_literals_end = n - 5
+    max_end = n - 5
+
+    def hash4(pos: int) -> int:
+        seq = (src[pos] | (src[pos + 1] << 8) |
+               (src[pos + 2] << 16) | (src[pos + 3] << 24))
+        return ((seq * 2654435761) & 0xFFFFFFFF) >> 16
+
     while i < limit:
-        key = src[i:i + 4]
-        cand = table.get(key)
-        table[key] = i
-        if cand is not None and i - cand <= 65535:
-            max_ml = max_literals_end - i
-            if max_ml >= 4 and src[cand:cand + 4] == key:
-                ml = 4
-                while ml < max_ml and src[cand + ml] == src[i + ml]:
-                    ml += 1
-                lit_len = i - anchor
-                tok_lit = min(lit_len, 15)
-                tok_match = min(ml - 4, 15)
-                out.append((tok_lit << 4) | tok_match)
-                if lit_len >= 15:
-                    rem = lit_len - 15
-                    while rem >= 255:
-                        out.append(255)
-                        rem -= 255
-                    out.append(rem)
-                out.extend(src[anchor:i])
-                off = i - cand
-                out.append(off & 0xFF)
-                out.append((off >> 8) & 0xFF)
-                if ml - 4 >= 15:
-                    rem = ml - 4 - 15
-                    while rem >= 255:
-                        out.append(255)
-                        rem -= 255
-                    out.append(rem)
-                end = i + ml
-                j = i + 1
-                while j < end and j < limit:
-                    table[src[j:j + 4]] = j
-                    j += 1
-                i = end
-                anchor = i
-                continue
-        i += 1
+        h = hash4(i)
+        cand = table[h]
+        table[h] = i
+        if cand < 0 or i - cand > 65535 or src[cand:cand + 4] != src[i:i + 4]:
+            i += 1
+            continue
+        max_ml = max_end - i
+        if max_ml < 4:
+            break
+        ml = 4
+        while ml < max_ml and src[cand + ml] == src[i + ml]:
+            ml += 1
+        lit_len = i - anchor
+        tok_lit = min(lit_len, 15)
+        tok_match = min(ml - 4, 15)
+        out.append((tok_lit << 4) | tok_match)
+        if lit_len >= 15:
+            rem = lit_len - 15
+            while rem >= 255:
+                out.append(255)
+                rem -= 255
+            out.append(rem)
+        out.extend(src[anchor:i])
+        off = i - cand
+        out.append(off & 0xFF)
+        out.append((off >> 8) & 0xFF)
+        if ml - 4 >= 15:
+            rem = ml - 4 - 15
+            while rem >= 255:
+                out.append(255)
+                rem -= 255
+            out.append(rem)
+        i += ml
+        anchor = i
+
     lit_len = n - anchor
     tok_lit = min(lit_len, 15)
     out.append(tok_lit << 4)
@@ -276,6 +282,69 @@ def cpio_newc(entries: list[tuple[str, int, bytes]]) -> bytes:
     return bytes(out)
 
 
+def normalize_rel(name: str) -> str:
+    parts = []
+    for p in name.replace("\\", "/").split("/"):
+        if p in ("", ".", ".."):
+            continue
+        parts.append(p)
+    return "/".join(parts)
+
+
+def load_recovery_archive(path: Path) -> list[tuple[str, int, bytes]]:
+    """Load a recovery root tar archive (including xz/gz) with modes/symlinks."""
+    entries: list[tuple[str, int, bytes]] = []
+    with tarfile.open(path, "r:*") as tf:
+        for m in tf.getmembers():
+            rel = normalize_rel(m.name)
+            if not rel or rel == "TRAILER!!!":
+                continue
+            # Kernel modules are replaced by the 5.15 artifact module set.
+            if rel == "lib/modules" or rel.startswith("lib/modules/"):
+                continue
+            perm = m.mode & 0o7777
+            if m.isdir():
+                mode = 0o040000 | (perm or 0o755)
+                data = b""
+            elif m.issym():
+                mode = 0o120000 | (perm or 0o777)
+                data = m.linkname.encode("utf-8", "surrogateescape")
+            elif m.isfile():
+                mode = 0o100000 | (perm or 0o644)
+                f = tf.extractfile(m)
+                data = f.read() if f is not None else b""
+            else:
+                continue
+            entries.append((rel, mode, data))
+    if not entries:
+        raise SystemExit(f"recovery archive is empty: {path}")
+    return entries
+
+
+def load_recovery_directory(root: Path) -> list[tuple[str, int, bytes]]:
+    """Fallback for an extracted recovery root directory (POSIX hosts)."""
+    entries: list[tuple[str, int, bytes]] = []
+    for p in sorted(root.rglob("*")):
+        rel = p.relative_to(root).as_posix()
+        if rel == "lib/modules" or rel.startswith("lib/modules/"):
+            continue
+        st = p.lstat()
+        perm = st.st_mode & 0o7777
+        if p.is_symlink():
+            mode = 0o120000 | (perm or 0o777)
+            data = p.readlink().as_posix().encode("utf-8", "surrogateescape")
+        elif p.is_dir():
+            mode = 0o040000 | (perm or 0o755)
+            data = b""
+        else:
+            mode = 0o100000 | (perm or 0o644)
+            data = p.read_bytes()
+        entries.append((rel, mode, data))
+    if not entries:
+        raise SystemExit(f"recovery root is empty: {root}")
+    return entries
+
+
 def resolve_kernel_root(path: Path) -> Path:
     if (path / "out_sprd").is_dir():
         path = path / "out_sprd"
@@ -295,6 +364,9 @@ def main() -> int:
     ap.add_argument("--output", default=str(ROOT / "out/vendor_boot.img"))
     ap.add_argument("--vbmeta", default=str(ROOT / "prebuilt/vendor_boot_vbmeta.bin"))
     ap.add_argument("--dtb", help="Override DTB path (default <kernel-out>/arch/arm64/boot/dts/sprd/ums9620-q968.dtb)")
+    ap.add_argument("--recovery-archive", default=str(ROOT / "prebuilt/recovery/q968-recovery-root.tar.xz"),
+                    help="Recovery root tar(.xz) with TWRP/recovery binaries, twres and stock first_stage files")
+    ap.add_argument("--recovery-root", help="Optional extracted recovery root directory (instead of --recovery-archive)")
     ap.add_argument("--part-size", type=int, default=None)
     ap.add_argument("--info-json", default=None)
     args = ap.parse_args()
@@ -326,6 +398,7 @@ def main() -> int:
     boot_modules = [x for x in board.get("BOOT_KERNEL_MODULES", "").split() if x.endswith(".ko")]
     if not boot_modules:
         raise SystemExit("BOOT_KERNEL_MODULES is empty or not parsed")
+    vendor_modules = [x for x in board.get("BOARD_VENDOR_KERNEL_MODULES_LOAD", "").split() if x.endswith(".ko")]
     allow_missing = board.get("BOARD_KERNEL_MODULES_LOAD_ALLOW_MISSING", "") == "true"
 
     deps: dict[str, list[str]] = {}
@@ -349,32 +422,73 @@ def main() -> int:
                 print(f"WARN: {name} depends on missing module {d}", file=sys.stderr)
         deps[name] = dep_names
 
-    order: list[str] = []
-    visited: set[str] = set()
-    visiting: set[str] = set()
+    def topo_order(start: list[str]) -> list[str]:
+        order: list[str] = []
+        visited: set[str] = set()
+        visiting: set[str] = set()
 
-    def visit(name: str) -> None:
-        if name in visited or name in visiting:
-            return
-        visiting.add(name)
-        for d in deps.get(name, []):
-            if d in all_ko:
-                visit(d)
-        visiting.discard(name)
-        visited.add(name)
-        order.append(name)
+        def visit(name: str) -> None:
+            if name in visited or name in visiting:
+                return
+            visiting.add(name)
+            for d in deps.get(name, []):
+                if d in all_ko:
+                    visit(d)
+            visiting.discard(name)
+            visited.add(name)
+            order.append(name)
 
+        for m in start:
+            visit(m)
+        return order
+
+    existing_boot: list[str] = []
+    missing_boot: list[str] = []
     for m in boot_modules:
         if m not in all_ko:
+            missing_boot.append(m)
             msg = f"listed boot module missing from kernel output: {m}"
             if allow_missing:
                 print("WARN: " + msg, file=sys.stderr)
                 continue
             raise SystemExit(msg)
-        visit(m)
+        existing_boot.append(m)
+    missing_vendor: list[str] = []
+    for m in vendor_modules:
+        if m not in all_ko:
+            missing_vendor.append(m)
+            msg = f"listed vendor module missing from kernel output: {m}"
+            if allow_missing:
+                print("WARN: " + msg, file=sys.stderr)
+            else:
+                raise SystemExit(msg)
 
-    # Build vendor ramdisk files.
+    boot_order = topo_order(existing_boot)
+    all_order = topo_order(sorted(all_ko))
+
+    # Recovery root: TWRP recovery binaries/theme/stock first_stage files.
+    if args.recovery_root:
+        recovery_path = Path(args.recovery_root)
+        if not recovery_path.is_dir():
+            raise SystemExit(f"recovery root directory not found: {recovery_path}")
+        recovery_entries = load_recovery_directory(recovery_path)
+        recovery_source = str(recovery_path)
+        recovery_sha256 = None
+    else:
+        recovery_path = Path(args.recovery_archive)
+        if not recovery_path.is_file():
+            raise SystemExit(f"missing recovery archive: {recovery_path}")
+        recovery_entries = load_recovery_archive(recovery_path)
+        recovery_source = str(recovery_path)
+        recovery_sha256 = hashlib.sha256(recovery_path.read_bytes()).hexdigest()
+
+    # Build vendor ramdisk files: recovery root first, then device-tree
+    # rootdir overrides, then the complete 5.15 module set.
     entries: list[tuple[str, int, bytes]] = []
+    for rel, mode, data in recovery_entries:
+        if rel == "lib/modules" or rel.startswith("lib/modules/"):
+            continue
+        entries.append((rel, mode, data))
 
     def add_file(rel: str, data: bytes, mode: int = 0o100644) -> None:
         entries.append((rel, mode, data))
@@ -390,17 +504,21 @@ def main() -> int:
             add_file(name, p.read_bytes())
         elif name in ("init.recovery.YQ5.rc", "prop.default"):
             raise SystemExit(f"missing {p}")
+        else:
+            print(f"WARN: missing rootdir override {p}", file=sys.stderr)
 
-    for name in order:
+    # Package every module from the kernel artifact so recovery has the full
+    # Q968 5.15 module set; modules.load is the boot closure while
+    # modules.load.recovery covers all artifact modules in dependency order.
+    for name in all_order:
         add_file(f"lib/modules/{name}", all_ko[name].read_bytes())
 
-    load_txt = ("\n".join(order) + "\n").encode()
-    add_file("lib/modules/modules.load", load_txt)
-    add_file("lib/modules/modules.load.recovery", load_txt)
+    add_file("lib/modules/modules.load", ("\n".join(boot_order) + "\n").encode())
+    add_file("lib/modules/modules.load.recovery", ("\n".join(all_order) + "\n").encode())
     dep_lines = []
-    for name in order:
-        ds = " ".join(d for d in deps.get(name, []) if d in visited)
-        dep_lines.append(f"{name}: {ds}".rstrip())
+    for name in all_order:
+        ds = " ".join(f"/lib/modules/{d}" for d in deps.get(name, []) if d in all_ko)
+        dep_lines.append(f"/lib/modules/{name}: {ds}".rstrip())
     add_file("lib/modules/modules.dep", ("\n".join(dep_lines) + "\n").encode())
 
     cpio = cpio_newc(entries)
@@ -479,9 +597,16 @@ def main() -> int:
         "vbmeta_size": len(vbmeta),
         "vbmeta_sha256": hashlib.sha256(vbmeta).hexdigest(),
         "modules_listed": len(boot_modules),
-        "modules_in_ramdisk": len(order),
-        "modules": order,
-        "ramdisk_files": sorted(name for name, _, _ in entries),
+        "vendor_modules_listed": len(vendor_modules),
+        "modules_in_ramdisk": len(all_order),
+        "boot_modules_loaded": len(boot_order),
+        "modules": all_order,
+        "modules_load_boot": boot_order,
+        "modules_load_recovery": all_order,
+        "recovery_source": recovery_source,
+        "recovery_sha256": recovery_sha256,
+        "ramdisk_entry_count": len(entries),
+        "ramdisk_files": sorted(set(name for name, _, _ in entries)),
     }
     if args.info_json:
         Path(args.info_json).parent.mkdir(parents=True, exist_ok=True)
@@ -489,7 +614,9 @@ def main() -> int:
     print(f"vendor_boot: {out_path} size={len(out)} sha256={info['sha256']}")
     print(f"header: v4 page=4096 kernel_addr=0x{kernel_addr:x} ramdisk_addr=0x{ramdisk_addr:x} "
           f"tags_addr=0x{tags_addr:x} dtb_addr=0x{dtb_addr:x}")
-    print(f"ramdisk: lz4={len(lz4)} cpio={len(cpio)} files={len(entries)} modules={len(order)} (listed={len(boot_modules)})")
+    print(f"ramdisk: lz4={len(lz4)} cpio={len(cpio)} entries={len(entries)} "
+          f"modules={len(all_order)} boot_load={len(boot_order)} "
+          f"(listed boot={len(boot_modules)} vendor={len(vendor_modules)})")
     print(f"dtb: {len(dtb)} sha256={info['dtb_sha256'][:16]} vbmeta: {len(vbmeta)} content_end={content_end}")
     return 0
 
