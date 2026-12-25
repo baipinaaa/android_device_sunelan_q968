@@ -120,3 +120,16 @@ build script, `prepare_prebuilt_vendor.py` and the KernelSU userspace shim
 build system. TCL-specific paths (`device/tcl/t508n`, `kernel/tcl/ums9620`,
 `vendor/tcl/t508n`, `25100000.dwc3`, KeypadParts, physical keypad, FT6336U,
 ST7365P, TCL partition differences) are intentionally **not** copied.
+
+## 6. Recovery
+
+The Q968 device tree no longer ships a prebuilt TWRP recovery root. Recovery
+is configured the LineageOS way: `BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT
+:= true`, `TARGET_RECOVERY_FSTAB`, `TARGET_RECOVERY_PIXEL_FORMAT` and
+`TARGET_RECOVERY_UI_SCREEN_WIDTH` in `BoardConfig.mk`, device-private
+resources in `recovery/res/images/` (fastbootd/logo/font PNGs for the
+320x480 panel), `AB_OTA_POSTINSTALL_CONFIG` plus update_engine/bootcontrol
+packages in `device.mk`, and the `init.recovery.YQ5.rc` `early_hal` /
+`vendor.boot-default` / `/metadata/ota` hooks. The recovery image and its
+vendor_boot ramdisk are produced only by a full LineageOS 20 build; the
+lightweight `tools/build_vendor_boot.py` CI path is boot-only.

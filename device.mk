@@ -44,6 +44,21 @@ ifneq ($(wildcard vendor/sunelan/q968/keys/releasekey.pk8),)
 PRODUCT_DEFAULT_DEV_CERTIFICATE := vendor/sunelan/q968/keys/releasekey
 endif
 
+# A/B OTA updater & Recovery sideload / BootControl HAL
+AB_OTA_POSTINSTALL_CONFIG += \
+    RUN_POSTINSTALL_system=true \
+    POSTINSTALL_PATH_system=system/bin/otapreopt_script \
+    FILESYSTEM_TYPE_system=erofs \
+    POSTINSTALL_OPTIONAL_system=true
+
+PRODUCT_PACKAGES += \
+    android.hardware.boot-service.default_recovery \
+    checkpoint_gc \
+    otapreopt_script \
+    update_engine \
+    update_engine_sideload \
+    update_verifier
+
 # Ramdisk / fstab / vendor_dlkm insmod config (stock Q968 layout).
 PRODUCT_COPY_FILES += \
     $(LOCAL_PATH)/rootdir/etc/fstab.YQ5:$(TARGET_COPY_OUT_VENDOR_RAMDISK)/first_stage_ramdisk/fstab.YQ5 \

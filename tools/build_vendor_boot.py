@@ -6,6 +6,8 @@ Inputs:
   * kernel build output (out_sprd) containing the Q968 DTB and .ko modules
   * device tree files under rootdir/etc and prebuilt/vendor_boot_vbmeta.bin
   * BoardConfig.mk offsets/cmdline/module list/partition size
+  * optional recovery root (--recovery-root / --recovery-archive) from a
+    full LineageOS build; without it the image is boot-only
 
 Output: header v4 vendor_boot image with LZ4-legacy compressed vendor ramdisk,
 Q968 base DTB, stock vendor_boot vbmeta blob and AVB footer, padded to the
@@ -364,8 +366,8 @@ def main() -> int:
     ap.add_argument("--output", default=str(ROOT / "out/vendor_boot.img"))
     ap.add_argument("--vbmeta", default=str(ROOT / "prebuilt/vendor_boot_vbmeta.bin"))
     ap.add_argument("--dtb", help="Override DTB path (default <kernel-out>/arch/arm64/boot/dts/sprd/ums9620-q968.dtb)")
-    ap.add_argument("--recovery-archive", default=str(ROOT / "prebuilt/recovery/q968-recovery-root.tar.xz"),
-                    help="Recovery root tar(.xz) with TWRP/recovery binaries, twres and stock first_stage files")
+    ap.add_argument("--recovery-archive", default=None,
+                    help="Optional recovery root tar(.xz) with recovery binaries/theme/first_stage files")
     ap.add_argument("--recovery-root", help="Optional extracted recovery root directory (instead of --recovery-archive)")
     ap.add_argument("--part-size", type=int, default=None)
     ap.add_argument("--info-json", default=None)
@@ -466,7 +468,9 @@ def main() -> int:
     boot_order = topo_order(existing_boot)
     all_order = topo_order(sorted(all_ko))
 
-    # Recovery root: TWRP recovery binaries/theme/stock first_stage files.
+    # Optional recovery root (supplied by full LineageOS builds via
+    # --recovery-root out/recovery/root). The lightweight CI build is
+    # boot-only and does not include a recovery binary.
     if args.recovery_root:
         recovery_path = Path(args.recovery_root)
         if not recovery_path.is_dir():
@@ -474,13 +478,17 @@ def main() -> int:
         recovery_entries = load_recovery_directory(recovery_path)
         recovery_source = str(recovery_path)
         recovery_sha256 = None
-    else:
+    elif args.recovery_archive:
         recovery_path = Path(args.recovery_archive)
         if not recovery_path.is_file():
             raise SystemExit(f"missing recovery archive: {recovery_path}")
         recovery_entries = load_recovery_archive(recovery_path)
         recovery_source = str(recovery_path)
         recovery_sha256 = hashlib.sha256(recovery_path.read_bytes()).hexdigest()
+    else:
+        recovery_entries = []
+        recovery_source = None
+        recovery_sha256 = None
 
     # Build vendor ramdisk files: recovery root first, then device-tree
     # rootdir overrides, then the complete 5.15 module set.
@@ -507,8 +515,8 @@ def main() -> int:
         else:
             print(f"WARN: missing rootdir override {p}", file=sys.stderr)
 
-    # Package every module from the kernel artifact so recovery has the full
-    # Q968 5.15 module set; modules.load is the boot closure while
+    # Package every module from the kernel artifact so the full Q968 5.15
+    # module set is present; modules.load is the boot closure while
     # modules.load.recovery covers all artifact modules in dependency order.
     for name in all_order:
         add_file(f"lib/modules/{name}", all_ko[name].read_bytes())

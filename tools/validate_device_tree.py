@@ -111,8 +111,11 @@ def check_required_files():
         "rootdir/etc/prop.default", "prebuilt/vendor_boot_vbmeta.bin",
         "prebuilt/kernel/q968-boot-kernel-bundle.tar.xz",
         "prebuilt/kernel/README.md",
-        "prebuilt/recovery/q968-recovery-root.tar.xz",
-        "prebuilt/recovery/README.md",
+        "recovery/README.md",
+        "recovery/res/images/fastbootd.png",
+        "recovery/res/images/font.png",
+        "recovery/res/images/logo_image.png",
+        "recovery/res/images/logo_image_switch.png",
         "overlay/frameworks/base/core/res/res/values/config.xml",
         "overlay/frameworks/base/packages/SystemUI/res/values/dimens.xml",
         "overlay/frameworks/base/packages/overlays/NavigationBarModeGesturalOverlay/res/values/dimens.xml",
@@ -237,28 +240,14 @@ def check_modules(b):
                "kernel bundle missing ums9620-q968.dtb")
         except (tarfile.TarError, OSError, EOFError) as e:
             ok(False, f"cannot read kernel bundle {bundle}: {e}")
-    # Recovery root archive must contain TWRP recovery binaries, theme and
-    # first-stage files while leaving kernel modules to build_vendor_boot.py.
-    rec = ROOT / "prebuilt/recovery/q968-recovery-root.tar.xz"
-    if rec.is_file():
-        try:
-            with tarfile.open(rec, "r:xz") as tf:
-                ms = tf.getmembers()
-            by_name = {m.name.lstrip("./"): m for m in ms}
-            for need in ("system/bin/recovery", "system/bin/init", "twres",
-                         "init.recovery.usb.rc", "system/etc/recovery.fstab",
-                         "sepolicy", "first_stage_ramdisk/fstab.YQ5"):
-                ok(need in by_name, f"recovery archive missing {need}")
-            ok(not any(n == "lib/modules" or n.startswith("lib/modules/")
-                       for n in by_name), "recovery archive must not contain lib/modules")
-            initm = by_name.get("system/bin/init")
-            recm = by_name.get("system/bin/recovery")
-            ok(initm is not None and initm.isfile() and bool(initm.mode & 0o111),
-               "recovery archive system/bin/init missing exec mode")
-            ok(recm is not None and recm.isfile() and bool(recm.mode & 0o111),
-               "recovery archive system/bin/recovery missing exec mode")
-        except (tarfile.TarError, OSError, EOFError) as e:
-            ok(False, f"cannot read recovery archive {rec}: {e}")
+    # TWRP prebuilt recovery root was removed; recovery comes from the
+    # LineageOS build. Verify the device-private recovery resources exist.
+    ok(not (ROOT / "prebuilt/recovery").exists(),
+       "prebuilt/recovery must not exist (TWRP prebuilt recovery removed)")
+    for img in ("fastbootd.png", "font.png", "logo_image.png", "logo_image_switch.png"):
+        p = ROOT / "recovery/res/images" / img
+        ok(p.is_file() and p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n",
+           f"recovery/res/images/{img} missing or not a PNG")
     for name, lst, rel in (
         ("boot", boot, "tools/modules/q968-boot.modules"),
         ("vendor", vendor, "tools/modules/q968-vendor.modules"),
@@ -300,6 +289,10 @@ def check_products(b):
                 "persist.dbg.ims_volte_enable=1", "ro.sys.fw.bg_apps_limit=20",
                 "fstab.YQ5", "init.recovery.YQ5.rc", "init.recovery.common.rc",
                 "ueventd.YQ5.rc", "prop.default", "init.insmod.cfg",
+                "AB_OTA_POSTINSTALL_CONFIG", "otapreopt_script",
+                "android.hardware.boot-service.default_recovery",
+                "checkpoint_gc", "update_engine", "update_engine_sideload",
+                "update_verifier",
                 "DEVICE_PACKAGE_OVERLAYS", "-include vendor/sunelan/q968/q968-vendor.mk"):
         ok(tok in dev, f"device.mk missing {tok!r}")
     ok("T508N" not in dev and "t508n" not in dev.lower(), "TCL leftovers in device.mk")
@@ -349,6 +342,9 @@ def check_rootdir():
     init = (ROOT / "rootdir/etc/init.recovery.YQ5.rc").read_text(encoding="utf-8")
     for tok in ("import /init.recovery.common.rc", "setprop sys.usb.controller musb-hdrc.0.auto",
                 "setprop sys.usb.configfs 1", "setprop sys.usb.config adb",
+                "class_start early_hal", "start vendor.boot-default",
+                "mkdir /metadata/ota 0750 root system",
+                "mkdir /metadata/ota/snapshots 0750 root system",
                 "sys.usb.ffs.ready=1", "write /config/usb_gadget/g1/UDC ${sys.usb.controller}",
                 "setprop sys.usb.state adb"):
         ok(tok in init, f"init.recovery.YQ5.rc missing {tok!r}")

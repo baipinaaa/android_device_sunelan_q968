@@ -1,6 +1,7 @@
 # Recovery init for Sunelan Q968 (YQ5 / Unisoc UMS9620)
-# Verified against the TWRP Q968 boot of 2026-12-24; USB gadget setup is
-# shared with the stock init.recovery.common.rc shipped in vendor_ramdisk.
+# USB gadget setup is shared with the stock init.recovery.common.rc shipped
+# in vendor_ramdisk; the boot/late-init hooks mirror the LineageOS recovery
+# setup used by the TCL T508N (UMS9620) reference device.
 import /init.recovery.common.rc
 
 on early-init
@@ -9,6 +10,12 @@ on early-init
 on boot
     setprop sys.usb.configfs 1
     setprop sys.usb.config adb
+    class_start early_hal
+    start vendor.boot-default
+
+on late-init
+    mkdir /metadata/ota 0750 root system
+    mkdir /metadata/ota/snapshots 0750 root system
 
 # Stock init.recovery.common.rc binds the UDC for adb,vser,gser/vser only.
 # Bind a plain adb gadget when adbd is ready (configfs + ffs.ready).

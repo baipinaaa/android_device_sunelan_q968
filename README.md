@@ -50,20 +50,24 @@ images are prepared by the helper script below.
   (dry-run by default; `--repack` with `mkfs.erofs` writes
   `vendor/sunelan/q968/prebuilt/{vendor,odm}.img` and metadata).
 - `tools/validate_device_tree.py` — offline static checker (stdlib only).
-- `tools/build_vendor_boot.py` — pure-Python vendor_boot v4 builder: merges
-  the verified TWRP recovery root (`prebuilt/recovery/q968-recovery-root.tar.xz`),
+- `tools/build_vendor_boot.py` — pure-Python vendor_boot v4 builder:
   overlays the device-tree `rootdir/etc/*` files, packages the complete Q968
   5.15 kernel module set (213 modules) with dependency-ordered
   `modules.load`/`modules.load.recovery`, builds the vendor ramdisk
   (LZ4 legacy), embeds the Q968 DTB and stock
   `prebuilt/vendor_boot_vbmeta.bin`, appends the AVB footer and pads to
-  104,857,600 bytes.
-- `prebuilt/recovery/q968-recovery-root.tar.xz` — verified TWRP recovery root
-  (3647 archive entries, modes/symlinks preserved, no kernel modules).
-  `prebuilt/kernel/q968-boot-kernel-bundle.tar.xz` — DTB + all 213 kernel
+  104,857,600 bytes. A recovery root can be merged with `--recovery-root`
+  (or `--recovery-archive`); the default CI build is boot-only and contains
+  no recovery binary.
+- `recovery/` — device-private LineageOS recovery resources
+  (`res/images/{fastbootd,font,logo_image,logo_image_switch}.png`) and
+  configuration notes. LineageOS recovery itself is produced by a full
+  LineageOS 20 build (`BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT := true`),
+  not by this lightweight vendor_boot workflow.
+- `prebuilt/kernel/q968-boot-kernel-bundle.tar.xz` — DTB + all 213 kernel
   modules from the 5.15 kernel CI artifact.
-- `prebuilt/kernel/README.md`, `prebuilt/recovery/README.md` — provenance,
-  hashes and extraction notes for the two prebuilt inputs.
+- `prebuilt/kernel/README.md` — provenance, hashes and extraction notes for
+  the prebuilt kernel input.
 - `tools/pack_devicetree.py` + `tools/third_party/` — optional DTB/DTBO local
   pack helper around vendored AOSP `mkdtboimg.py` / `mkbootimg.py`.
 - `ksu-compat/` — placeholder checklist for KernelSU/BakaSU userspace ABI
@@ -149,11 +153,21 @@ python3 tools/build_vendor_boot.py \
 `--kernel-out` may be the kernel `out_sprd` directory or a parent directory
 containing `out_sprd` (for example an unpacked kernel CI artifact). The
 script reads `BoardConfig.mk` for header v4 offsets/cmdline, partition size and
-module lists; it merges the verified recovery root archive, overlays the
-device-tree `rootdir/etc/*` files, packages all 213 modules from the kernel
-output, resolves `.modinfo` dependencies, writes the boot closure to
-`modules.load` and the full dependency-ordered set to
-`modules.load.recovery`, and embeds `prebuilt/vendor_boot_vbmeta.bin`.
+module lists; it overlays the device-tree `rootdir/etc/*` files, packages all
+213 modules from the kernel output, resolves `.modinfo` dependencies, writes
+the boot closure to `modules.load` and the full dependency-ordered set to
+`modules.load.recovery`, and embeds `prebuilt/vendor_boot_vbmeta.bin`. The
+image built by this workflow is boot-only; pass `--recovery-root
+out/recovery/root` (or `--recovery-archive <tar>`) to merge a recovery root
+from a full LineageOS build.
+
+LineageOS recovery is configured in this device tree
+(`BOARD_MOVE_RECOVERY_RESOURCES_TO_VENDOR_BOOT`, `TARGET_RECOVERY_FSTAB`,
+`TARGET_RECOVERY_PIXEL_FORMAT`, `TARGET_RECOVERY_UI_SCREEN_WIDTH`,
+`recovery/res/images`, OTA/bootcontrol packages in `device.mk` and the
+`init.recovery.YQ5.rc` boot/late-init hooks) and is generated only by a full
+LineageOS 20 build on a Linux host/CI with the full source tree. The TWRP
+prebuilt recovery root was removed from this repository.
 
 On GitHub Actions, `.github/workflows/build-vendor-boot.yml` runs on pushes to
 `lineage-20` (and `workflow_dispatch`) and uploads only
@@ -186,3 +200,9 @@ URL to a DTB bundle and cache it to run `tools/pack_devicetree.py`.
   the kernel doc `Documentation/q968/5.15-port.md`.
 - Stock `ro.sf.lcd_density=136` vs 160 dpi in this tree is intentional for
   now; adjust with the UI/theme after first boot if needed.
+- LineageOS recovery (recovery-as-`vendor_boot`) is configured in this tree
+  (`recovery/res/images`, `BoardConfig.mk` recovery flags, OTA/bootcontrol
+  packages in `device.mk`, `init.recovery.YQ5.rc` hooks) but has not been
+  built or booted yet: it requires a full LineageOS 20 build on a Linux host
+  or CI with the full source tree. The lightweight GitHub Actions workflow
+  produces a boot-only `vendor_boot.img` without a recovery binary.
