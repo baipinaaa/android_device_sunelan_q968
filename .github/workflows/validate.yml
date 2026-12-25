@@ -1,0 +1,96 @@
+name: Validate Q968 device tree
+
+on:
+  push:
+    branches: [lineage-20]
+  pull_request:
+    branches: [lineage-20]
+  workflow_dispatch:
+    inputs:
+      dtb_bundle_url:
+        description: "Optional URL to a tar/zip containing sprd/ums9620-q968.dtb and sprd/ums9620-q968-overlay.dtbo"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Static validation + optional DTB packaging
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout device tree
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Compile Python tools
+        run: |
+          python3 -m py_compile \
+            tools/validate_device_tree.py \
+            tools/pack_devicetree.py \
+            tools/prepare_prebuilt_vendor.py \
+            tools/third_party/mkdtboimg.py \
+            tools/third_party/mkbootimg.py
+
+      - name: Validate device tree (static, no stock images needed)
+        run: python3 tools/validate_device_tree.py
+
+      - name: Restore cached kernel DTB bundle
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dtb_bundle_url != '' }}
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/kernel-dtb
+          key: q968-kernel-dtb-bundle-v1
+
+      - name: Fetch optional DTB bundle
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dtb_bundle_url != '' && hashFiles('.cache/kernel-dtb/sprd/ums9620-q968.dtb') == '' }}
+        env:
+          DTB_URL: ${{ inputs.dtb_bundle_url }}
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/kernel-dtb
+          tmp="$(mktemp -d)"
+          curl -fsSL "$DTB_URL" -o "$tmp/bundle"
+          if file "$tmp/bundle" | grep -qi 'zip'; then
+            unzip -q "$tmp/bundle" -d "$tmp/x"
+          else
+            mkdir -p "$tmp/x"
+            tar -xf "$tmp/bundle" -C "$tmp/x"
+          fi
+          # Accept archives rooted at ., arch/arm64/boot/dts, or sprd/
+          found="$(find "$tmp/x" -type f -path '*/sprd/ums9620-q968.dtb' | head -1)"
+          test -n "$found"
+          src="$(dirname "$(dirname "$found")")"
+          cp -a "$src/sprd" .cache/kernel-dtb/
+
+      - name: Pack DTB/DTBO from cached bundle (manual only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dtb_bundle_url != '' && hashFiles('.cache/kernel-dtb/sprd/ums9620-q968.dtb') != '' }}
+        run: |
+          test -f .cache/kernel-dtb/sprd/ums9620-q968-overlay.dtbo
+          python3 tools/pack_devicetree.py --dtb-dir .cache/kernel-dtb --out-dir out/q968-dt
+
+      - name: Save DTB cache
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dtb_bundle_url != '' && hashFiles('.cache/kernel-dtb/sprd/ums9620-q968.dtb') != '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/kernel-dtb
+          key: q968-kernel-dtb-bundle-v1
+
+      - name: Upload packaged DTB/DTBO
+        if: ${{ hashFiles('out/q968-dt/*.img') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: q968-dt-images
+          path: out/q968-dt/*.img
+          if-no-files-found: error
+          retention-days: 7

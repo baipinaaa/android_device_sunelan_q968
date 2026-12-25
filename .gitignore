@@ -1,0 +1,19 @@
+# Generated / local artifacts
+out/
+*.img
+*.zip
+*.apk
+*.jar
+*.so
+*.o
+*.ko
+.cache/
+vendor/
+__pycache__/
+*.pyc
+
+# Local logs / scratch
+*.log
+*.tmp
+*.bak
+.DS_Store

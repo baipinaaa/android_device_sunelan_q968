@@ -1,0 +1,7 @@
+[
+  {
+    "repository": "baipinaaa/android_kernel_sunelan_q968",
+    "target_path": "kernel/sunelan/q968",
+    "branch": "main"
+  }
+]
