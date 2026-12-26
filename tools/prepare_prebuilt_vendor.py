@@ -18,7 +18,7 @@ Inputs can be the workspace extraction (`twrp/extract/vendor`, `twrp/extract/odm
 and/or stock EROFS partition images (`twrp/extract/super/{vendor,odm}_a.img`).
 `--dry-run` performs no large copy/repack and verifies via twrp/tools/erofs.py.
 `--repack` needs mkfs.erofs (erofs-utils) and writes the images under the
-LineageOS work tree's vendor/sunelan/q968/prebuilt directory.
+LineageOS workspace's proprietary_vendor_sunelan_q968/prebuilt directory.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ from pathlib import Path
 DEVICE_DIR = Path(__file__).resolve().parent.parent
 LINEAGE_ROOT = DEVICE_DIR.parent
 PROJECT_ROOT = LINEAGE_ROOT.parent
-DEFAULT_OUT = LINEAGE_ROOT / "vendor/sunelan/q968"
+DEFAULT_OUT = LINEAGE_ROOT / "proprietary_vendor_sunelan_q968"
 DEFAULT_EXTRACT = PROJECT_ROOT / "twrp/extract"
 VENDOR_PARTITION_SIZE = 516657152
 ODM_PARTITION_SIZE = 237281280

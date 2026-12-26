@@ -442,11 +442,11 @@ def check_optional_local(b):
         warn("kernel source repo not present; skipped kernel cross-checks")
     # Prebuilt vendor images are produced under Lineageos_work/vendor/...
     for rel in ("prebuilt/vendor.img", "prebuilt/odm.img"):
-        p = LINEAGE_ROOT / "vendor/sunelan/q968" / rel
+        p = LINEAGE_ROOT / "proprietary_vendor_sunelan_q968" / rel
         if not p.is_file():
             warn(f"prebuilt not generated yet: {p} (run tools/prepare_prebuilt_vendor.py)")
     # Local dry-run report, if generated
-    rep = LINEAGE_ROOT / "vendor/sunelan/q968/metadata/prepare_prebuilt_vendor.dryrun.json"
+    rep = LINEAGE_ROOT / "proprietary_vendor_sunelan_q968/metadata/prepare_prebuilt_vendor.dryrun.json"
     if rep.is_file():
         r = json.loads(rep.read_text(encoding="utf-8"))
         ok(r.get("mode") == "dry-run", "prebuilt dry-run report mode")

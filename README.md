@@ -113,15 +113,16 @@ python3 tools/validate_device_tree.py
 ```
 
 `--dry-run` vendor preparation (default; no large copies, writes only the
-report under `Lineageos_work/vendor/sunelan/q968/metadata/`):
+report under `Lineageos_work/proprietary_vendor_sunelan_q968/metadata/`):
 
 ```bash
 python3 tools/prepare_prebuilt_vendor.py --dry-run
 ```
 
 In this workspace the script defaults to `twrp/extract/...` inputs and
-`Lineageos_work/vendor/sunelan/q968` output. In a full LineageOS tree pass
-explicit paths:
+`Lineageos_work/proprietary_vendor_sunelan_q968` output. In a full LineageOS
+tree the vendor repository is checked out at `vendor/sunelan/q968` to match
+the device tree includes; pass explicit paths:
 
 ```bash
 python3 device/sunelan/q968/tools/prepare_prebuilt_vendor.py --dry-run \
