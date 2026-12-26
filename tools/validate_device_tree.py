@@ -162,7 +162,8 @@ def check_boardconfig():
         "BOARD_INCLUDE_DTB_IN_BOOTIMG": "true",
         "TARGET_KERNEL_SOURCE": "kernel/sunelan/q968",
         "TARGET_KERNEL_CONFIG": "q968_defconfig",
-        "TARGET_KERNEL_CLANG_VERSION": "r547379",
+        # LineageOS 20 ships clang-r450784d in prebuilts/clang/host/linux-x86
+        "TARGET_KERNEL_CLANG_VERSION": "r450784d",
         "TARGET_KERNEL_DTB": "sprd/ums9620-q968.dtb sprd/ums9620-q968-overlay.dtbo",
         "BOARD_BOOTIMAGE_PARTITION_SIZE": "67108864",
         "BOARD_VENDOR_BOOTIMAGE_PARTITION_SIZE": "104857600",
